@@ -1223,3 +1223,8 @@ img.bad { visibility: hidden; }
 .empty-slot .btn-mini { align-self: flex-start; margin-top: 8px; }
 .loc-sheet .seg.five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .loc-sheet .seg.five button { padding: 9px 0; font-size: 13px; white-space: nowrap; }
+
+/* Serveur injoignable */
+.offline-scr { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; text-align: center; }
+.offline-scr h1 { margin: 18px 0 0; font-size: 24px; letter-spacing: -.02em; }
+.offline-scr p { margin: 0 0 10px; color: var(--muted, rgba(255,255,255,.7)); max-width: 30ch; line-height: 1.45; }

@@ -55,6 +55,8 @@ interface State {
   setRadius: (km: number) => void
   seedDay: string
   loading: boolean
+  /** Le serveur ne répond pas et rien n'est gardé sur l'appareil. */
+  offline: boolean
   /** Retour d'un lien « mot de passe oublié » : on demande le nouveau mot de passe. */
   recovery: boolean
 
@@ -170,6 +172,7 @@ export const useStore = create<State>()(
       setRadius: (km) => set({ radius: RADII.includes(km) ? km : 10 }),
       ...(isRemote ? { users: [], events: [], stories: [], posts: [], notifs: [], seedDay: today() } : freshSeed()),
       loading: isRemote,
+      offline: false,
       recovery: false,
 
       reload: async () => {
@@ -180,7 +183,7 @@ export const useStore = create<State>()(
           const first = loadedFor !== me
           loadedFor = me
           const data = await loadAll(me, get().pos)
-          set({ ...data, loading: false })
+          set({ ...data, loading: false, offline: false })
           saveCache(me, data)
           // Quelqu'un que tu suis vient de dire « J'y vais » : on te prévient tout de suite.
           const fresh = first ? [] : data.notifs.filter((n) => !n.read && !before.has(n.id))
@@ -189,8 +192,9 @@ export const useStore = create<State>()(
             try { if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') new Notification(n.title, { body: n.body, icon: './icon-192.png' }) } catch { /* rien */ }
           }
         } catch (e) {
-          set({ loading: false })
-          toast('Connexion impossible', (e as Error).message)
+          set({ loading: false, offline: !get().users.some((u) => u.id === me) })
+          toast('Connexion impossible', 'Le serveur ne répond pas. Réessaie dans un instant.')
+          void e
         }
       },
       setSession: async (id) => {

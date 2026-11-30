@@ -38,7 +38,7 @@ import { useOutingReminders } from './data/reminders'
 import { AgeGate } from './components/AgeGate'
 import { Explore } from './screens/Explore'
 import { Intro } from './components/Intro'
-import { startAutoTranslate, useLang } from './data/i18n'
+import { startAutoTranslate, useLang, useT } from './data/i18n'
 import { Legal } from './screens/Legal'
 import { ReportSheet } from './components/ReportSheet'
 import { startSafety } from './data/safety'
@@ -46,6 +46,7 @@ import { startSafety } from './data/safety'
 function Shell() {
   const meId = useStore((s) => s.meId)
   const loading = useStore((s) => s.loading)
+  const offline = useStore((s) => s.offline)
   const recovery = useStore((s) => s.recovery)
   const guest = useStore((s) => s.guest)
   const adultOk = useStore((s) => s.adultOk)
@@ -61,13 +62,15 @@ function Shell() {
   useEffect(() => {
     if (!sb) return
     const { setSession } = useStore.getState()
+    // Filet de sécurité : si le serveur ne répond pas, on ne reste jamais bloqué sur le chargement.
+    const guard = setTimeout(() => { const st = useStore.getState(); if (st.loading) useStore.setState({ loading: false, offline: !st.users.length }) }, 9000)
     sb.auth.getSession().then(({ data }) => setSession(data.session?.user.id ?? null))
     const { data } = sb.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') useStore.setState({ recovery: true })
       const id = session?.user.id ?? null
       if (id !== useStore.getState().meId) setSession(id)
     })
-    return () => data.subscription.unsubscribe()
+    return () => { clearTimeout(guard); data.subscription.unsubscribe() }
   }, [])
   // Localisation automatique dès qu'on est dans l'app.
   // Localisation automatique à chaque ouverture, et à chaque retour dans l'app.
@@ -95,6 +98,7 @@ function Shell() {
   if (minorBlocked) return <div className="app"><AgeGate /></div>
   // Premier chargement : la forme de l'accueil s'affiche tout de suite (squelette), pas un écran vide.
   if (isRemote && loading) return <div className="app"><SkelScreen home /></div>
+  if (isRemote && offline && (!meId || !me)) return <div className="app"><Offline /></div>
   if (recovery) return <div className="app"><NewPassword /><Toast /></div>
   if (!meId && !guest) return <div className="app"><Onboarding /><Toast /></div>
   if (meId && !me) return <div className="app"><Onboarding authId={meId} /><Toast /></div>
@@ -145,4 +149,17 @@ export function App() {
   usePrefetchScreens()
   // Changer de langue remonte l'app : le texte d'origine revient, puis il est traduit si besoin.
   return <><HashRouter key={lang}><Shell /></HashRouter><Intro /></>
+}
+
+/** Le serveur ne répond pas : on le dit clairement au lieu d'un chargement sans fin. */
+function Offline() {
+  const t = useT()
+  return (
+    <div className="scr offline-scr">
+      <span className="wordmark light">spotla<i /></span>
+      <h1>{t('Le serveur ne répond pas', 'The server is not responding')}</h1>
+      <p>{t('Vérifie ta connexion internet. Si ça dure, c\'est de notre côté et on s\'en occupe.', 'Check your internet connection. If it lasts, it\'s on our side and we\'re on it.')}</p>
+      <button className="btn btn-primary" onClick={() => location.reload()}>{t('Réessayer', 'Try again')}</button>
+    </div>
+  )
 }
